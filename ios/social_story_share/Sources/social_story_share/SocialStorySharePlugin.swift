@@ -133,7 +133,7 @@ public class SocialStorySharePlugin: NSObject, FlutterPlugin {
       var query = "text=\(enc(text))"
       if let url = url, !url.isEmpty { query += "&url=\(enc(url))" }
       if let hashtags = hashtags, !hashtags.isEmpty { query += "&hashtags=\(enc(hashtags.joined(separator: ",")))" }
-      return URL(string: "https://twitter.com/intent/tweet?\(query)")
+      return URL(string: "https://x.com/intent/post?\(query)")
     case "sms":
       let to = recipients?.joined(separator: ",") ?? ""
       return URL(string: "sms:\(to)&body=\(enc(joined))")

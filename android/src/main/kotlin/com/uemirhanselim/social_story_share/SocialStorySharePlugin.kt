@@ -5,7 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -149,7 +151,7 @@ class SocialStorySharePlugin :
                     if (!url.isNullOrEmpty()) append("&url=").append(Uri.encode(url))
                     if (!hashtags.isNullOrEmpty()) append("&hashtags=").append(Uri.encode(hashtags.joinToString(",")))
                 }
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://twitter.com/intent/tweet?$query"))
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://x.com/intent/post?$query"))
             }
             "sms" -> {
                 val to = recipients?.joinToString(",").orEmpty()
@@ -240,7 +242,12 @@ class SocialStorySharePlugin :
     private fun isInstalled(packageName: String?): Boolean {
         if (packageName == null) return false
         return try {
-            context.packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(packageName, 0)
+            }
             true
         } catch (e: Exception) {
             false
