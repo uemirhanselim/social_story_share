@@ -12,6 +12,8 @@ public class SocialStorySharePlugin: NSObject, FlutterPlugin {
     switch call.method {
     case "shareToStory":
       handleStory(call, result: result)
+    case "shareToReels":
+      handleReels(call, result: result)
     case "shareText":
       handleText(call, result: result)
     case "shareToSystem":
@@ -86,6 +88,44 @@ public class SocialStorySharePlugin: NSObject, FlutterPlugin {
     }
   }
 
+  // MARK: - Reels
+
+  /// Mirrors Meta's own sample (github.com/fbsamples/share_to_reels_ios): each
+  /// value goes into its own pasteboard item.
+  private func handleReels(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard let args = call.arguments as? [String: Any],
+          let target = StoryTarget(rawValue: args["platform"] as? String ?? ""),
+          let appId = args["appId"] as? String else {
+      result(StoryResult.error)
+      return
+    }
+    guard let shareUrl = URL(string: "\(target.reelsScheme)://share"),
+          UIApplication.shared.canOpenURL(shareUrl) else {
+      result(StoryResult.appNotInstalled)
+      return
+    }
+    guard let path = args["videoPath"] as? String, let video = data(atPath: path) else {
+      result(StoryResult.missingContent)
+      return
+    }
+
+    let ns = target.stickerNamespace
+    var items: [[String: Any]] = [
+      ["\(ns).backgroundVideo": video],
+      ["\(ns).appID": appId],
+    ]
+    if let stickerPath = args["stickerImagePath"] as? String, let sticker = data(atPath: stickerPath) {
+      items.append(["\(ns).stickerImage": sticker])
+    }
+    let options: [UIPasteboard.OptionsKey: Any] = [
+      .expirationDate: Date().addingTimeInterval(60 * 5)
+    ]
+    UIPasteboard.general.setItems(items, options: options)
+    UIApplication.shared.open(shareUrl, options: [:]) { opened in
+      result(opened ? StoryResult.success : StoryResult.appNotInstalled)
+    }
+  }
+
   // MARK: - Direct text sharing
 
   private func handleText(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -154,14 +194,41 @@ public class SocialStorySharePlugin: NSObject, FlutterPlugin {
       items.append(URL(fileURLWithPath: path))
     }
     guard !items.isEmpty else {
-      result(StoryResult.missingContent)
+      result(sheetResult(StoryResult.missingContent))
       return
     }
     guard let root = topViewController() else {
-      result(StoryResult.error)
+      result(sheetResult(StoryResult.error))
       return
     }
     let activityVC = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    // The handler can fire more than once: backing out of an extension (say,
+    // Messages) reports a cancel while the sheet itself stays open. Answer
+    // Dart exactly once, when the sheet is really done.
+    var answered = false
+    let answer: ([String: Any]) -> Void = { value in
+      guard !answered else { return }
+      answered = true
+      result(value)
+    }
+    activityVC.completionWithItemsHandler = { [weak activityVC] activityType, completed, _, error in
+      let app = activityType?.rawValue
+      if error != nil {
+        answer(self.sheetResult(StoryResult.error, app: app))
+      } else if completed {
+        answer(self.sheetResult(StoryResult.success, app: app))
+      } else if activityType == nil {
+        answer(self.sheetResult(StoryResult.dismissed))
+      } else {
+        // Cancelled inside an extension. If the sheet is gone too, that's a
+        // dismissal; otherwise wait for the next callback.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+          if activityVC?.view.window == nil {
+            answer(self.sheetResult(StoryResult.dismissed))
+          }
+        }
+      }
+    }
     // Required on iPad, where the sheet is presented as a popover.
     if let popover = activityVC.popoverPresentationController {
       popover.sourceView = root.view
@@ -169,7 +236,12 @@ public class SocialStorySharePlugin: NSObject, FlutterPlugin {
       popover.permittedArrowDirections = []
     }
     root.present(activityVC, animated: true)
-    result(StoryResult.success)
+  }
+
+  private func sheetResult(_ status: String, app: String? = nil) -> [String: Any] {
+    var map: [String: Any] = ["result": status]
+    if let app = app { map["app"] = app }
+    return map
   }
 
   private func topViewController() -> UIViewController? {
@@ -236,6 +308,13 @@ private enum StoryTarget: String {
     }
   }
 
+  var reelsScheme: String {
+    switch self {
+    case .instagram: return "instagram-reels"
+    case .facebook: return "facebook-reels"
+    }
+  }
+
   var stickerNamespace: String {
     switch self {
     case .instagram: return "com.instagram.sharedSticker"
@@ -247,6 +326,7 @@ private enum StoryTarget: String {
 /// String results mirrored by the Dart `ShareResult` enum.
 private enum StoryResult {
   static let success = "success"
+  static let dismissed = "dismissed"
   static let appNotInstalled = "appNotInstalled"
   static let missingContent = "missingContent"
   static let error = "error"

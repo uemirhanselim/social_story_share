@@ -6,6 +6,16 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram-stories</string>
+		<string>facebook-stories</string>
+		<string>instagram-reels</string>
+		<string>facebook-reels</string>
+		<string>whatsapp</string>
+		<string>tg</string>
+		<string>twitter</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Social Story Share</string>
 	<key>CFBundleExecutable</key>

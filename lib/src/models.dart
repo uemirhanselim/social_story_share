@@ -12,8 +12,14 @@ enum SocialApp {
 
 /// Outcome of a share attempt.
 enum ShareResult {
-  /// The target app was opened with the content.
+  /// The target app was opened with the content. For the share sheet: the
+  /// user picked an app.
   success,
+
+  /// The user closed the share sheet without picking anything. Only returned
+  /// by [SocialStoryShare.shareToSystem] and
+  /// [SocialStoryShare.shareToSystemWithResult].
+  dismissed,
 
   /// The target app is not installed on the device.
   appNotInstalled,
@@ -31,4 +37,43 @@ enum ShareResult {
       orElse: () => ShareResult.error,
     );
   }
+}
+
+/// What happened to a native share sheet.
+class ShareSheetResult {
+  const ShareSheetResult(this.result, {this.app});
+
+  /// Builds a result from the map the native side sends back.
+  factory ShareSheetResult.fromNative(Object? raw) {
+    if (raw is Map) {
+      return ShareSheetResult(
+        ShareResult.fromName(raw['result'] as String?),
+        app: raw['app'] as String?,
+      );
+    }
+    return ShareSheetResult(ShareResult.fromName(raw as String?));
+  }
+
+  /// [ShareResult.success] when the user picked a target,
+  /// [ShareResult.dismissed] when they closed the sheet.
+  final ShareResult result;
+
+  /// The target the user picked, as the platform names it:
+  ///
+  /// * Android: the package name, e.g. `com.whatsapp`.
+  /// * iOS: the activity type, e.g. `net.whatsapp.WhatsApp.ShareExtension` or
+  ///   `com.apple.UIKit.activity.CopyToPasteboard`.
+  ///
+  /// `null` when the sheet was dismissed or the platform didn't say.
+  final String? app;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShareSheetResult && other.result == result && other.app == app;
+
+  @override
+  int get hashCode => Object.hash(result, app);
+
+  @override
+  String toString() => 'ShareSheetResult(${result.name}, app: $app)';
 }

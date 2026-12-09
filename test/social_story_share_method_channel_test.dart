@@ -18,6 +18,9 @@ void main() {
           calls.add(methodCall);
           if (methodCall.method == 'isInstalled') return true;
           if (methodCall.method == 'copyToClipboard') return null;
+          if (methodCall.method == 'shareToSystem') {
+            return {'result': 'success', 'app': 'org.telegram.messenger'};
+          }
           return 'success';
         });
   });
@@ -51,6 +54,31 @@ void main() {
     expect(calls.single.method, 'shareText');
     expect(calls.single.arguments['target'], 'telegram');
     expect(calls.single.arguments['text'], 'hello');
+  });
+
+  test('shareToReels sends the video and sticker', () async {
+    final result = await platform.shareToReels(
+      platform: 'facebook',
+      appId: '123',
+      videoPath: '/tmp/reel.mp4',
+      stickerImagePath: '/tmp/sticker.png',
+    );
+
+    expect(result, ShareResult.success);
+    expect(calls.single.method, 'shareToReels');
+    expect(calls.single.arguments, {
+      'platform': 'facebook',
+      'appId': '123',
+      'videoPath': '/tmp/reel.mp4',
+      'stickerImagePath': '/tmp/sticker.png',
+    });
+  });
+
+  test('shareToSystem parses the picked app', () async {
+    final outcome = await platform.shareToSystem(text: 'hello');
+
+    expect(outcome.result, ShareResult.success);
+    expect(outcome.app, 'org.telegram.messenger');
   });
 
   test('isInstalled returns the native boolean', () async {

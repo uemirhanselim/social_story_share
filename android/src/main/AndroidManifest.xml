@@ -14,6 +14,12 @@
             <action android:name="com.facebook.stories.ADD_TO_STORY" />
         </intent>
         <intent>
+            <action android:name="com.instagram.share.ADD_TO_REEL" />
+        </intent>
+        <intent>
+            <action android:name="com.facebook.reels.SHARE_TO_REEL" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />
         </intent>
@@ -28,6 +34,11 @@
     </queries>
 
     <application>
+        <!-- Tells us which app the user picked in the share sheet. -->
+        <receiver
+            android:name="com.uemirhanselim.social_story_share.ShareChooserReceiver"
+            android:exported="false" />
+
         <!-- Shares the story files to Instagram/Facebook via a content:// uri. -->
         <provider
             android:name="androidx.core.content.FileProvider"

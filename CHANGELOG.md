@@ -1,4 +1,25 @@
-## 0.2.3
+## 0.3.0
+
+New:
+
+* **Reels**: `shareToInstagramReels` and `shareToFacebookReels` open the Reels composer with a
+  video and an optional sticker. iOS needs `instagram-reels` / `facebook-reels` in
+  `LSApplicationQueriesSchemes`.
+* **Story images from widgets**: `captureWidget` renders any widget, on screen or not, to a PNG
+  (1080x1920 by default) and returns its path. `captureWidgetAsBytes` returns the bytes and
+  `captureBoundary` saves what a `RepaintBoundary` on screen shows.
+* **Share sheet result**: `shareToSystemWithResult` tells you whether the user shared or closed the
+  sheet, and which app they picked (`ShareSheetResult.app`).
+
+Breaking:
+
+* `shareToSystem` now completes when the sheet closes, not when it opens, and returns
+  `ShareResult.dismissed` if the user closed it without sharing.
+* `ShareResult` has a new `dismissed` value. A `switch` over it without a default needs a new case.
+* `SocialStorySharePlatform.shareToSystem` returns a `ShareSheetResult`, and the platform interface
+  has a new `shareToReels` method. This only matters if you implement the platform interface.
+
+Also in this release:
 
 * X: the composer now opens on `x.com/intent/post` instead of the old twitter.com URL.
 * iOS: the privacy manifest (`PrivacyInfo.xcprivacy`) now ships with both the Swift Package

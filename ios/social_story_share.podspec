@@ -4,8 +4,8 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'social_story_share'
-  s.version          = '0.2.3'
-  s.summary          = 'Share to Instagram and Facebook Stories, WhatsApp, Telegram, X and SMS from Flutter.'
+  s.version          = '0.3.0'
+  s.summary          = 'Share to Instagram and Facebook Stories and Reels, WhatsApp, Telegram, X and SMS from Flutter.'
   s.description      = <<-DESC
 Native sharing to Instagram and Facebook Stories (background image or video, sticker, gradient, attribution link), WhatsApp, Telegram, X and SMS. Swift Package Manager ready; this podspec is for projects that still use CocoaPods.
                        DESC

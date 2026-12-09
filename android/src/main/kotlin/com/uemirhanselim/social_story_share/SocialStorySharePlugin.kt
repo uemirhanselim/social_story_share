@@ -1,6 +1,7 @@
 package com.uemirhanselim.social_story_share
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -16,16 +19,23 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
+import io.flutter.plugin.common.PluginRegistry
 import java.io.File
 
-/** Native sharing to Instagram/Facebook Stories and to WhatsApp/Telegram/X/SMS. */
+/** Native sharing to Instagram/Facebook Stories and Reels, and to WhatsApp/Telegram/X/SMS. */
 class SocialStorySharePlugin :
     FlutterPlugin,
     ActivityAware,
-    MethodCallHandler {
+    MethodCallHandler,
+    PluginRegistry.ActivityResultListener {
     private lateinit var channel: MethodChannel
     private lateinit var context: Context
     private var activity: Activity? = null
+    private var activityBinding: ActivityPluginBinding? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** The Dart call waiting for the share sheet to close. */
+    private var pendingShareSheet: Result? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -35,21 +45,37 @@ class SocialStorySharePlugin :
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        mainHandler.removeCallbacksAndMessages(null)
+        pendingShareSheet = null
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
-        activity = binding.activity
+        attachActivity(binding)
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
-        activity = binding.activity
+        attachActivity(binding)
     }
 
+    // A rotation keeps the pending share sheet: the result arrives at the new activity.
     override fun onDetachedFromActivityForConfigChanges() {
-        activity = null
+        detachActivity()
     }
 
     override fun onDetachedFromActivity() {
+        detachActivity()
+        finishShareSheet()
+    }
+
+    private fun attachActivity(binding: ActivityPluginBinding) {
+        activityBinding = binding
+        activity = binding.activity
+        binding.addActivityResultListener(this)
+    }
+
+    private fun detachActivity() {
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
         activity = null
     }
 
@@ -59,6 +85,7 @@ class SocialStorySharePlugin :
     ) {
         when (call.method) {
             "shareToStory" -> shareToStory(call, result)
+            "shareToReels" -> shareToReels(call, result)
             "shareText" -> shareText(call, result)
             "shareToSystem" -> shareToSystem(call, result)
             "copyToClipboard" -> copyToClipboard(call, result)
@@ -112,6 +139,60 @@ class SocialStorySharePlugin :
 
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             listOfNotNull(backgroundImage, backgroundVideo, sticker).forEach {
+                context.grantUriPermission(target.packageName, it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            launch(intent)
+            result.success(RESULT_SUCCESS)
+        } catch (e: Exception) {
+            result.success(RESULT_ERROR)
+        }
+    }
+
+    // endregion
+
+    // region Reels
+
+    private fun shareToReels(
+        call: MethodCall,
+        result: Result,
+    ) {
+        val target = ReelsTarget.fromName(call.argument<String>("platform"))
+        val appId = call.argument<String>("appId")
+        if (target == null || appId == null) {
+            result.success(RESULT_ERROR)
+            return
+        }
+        if (!isInstalled(target.packageName)) {
+            result.success(RESULT_APP_NOT_INSTALLED)
+            return
+        }
+        val video = fileUri(call.argument<String>("videoPath"))
+        if (video == null) {
+            result.success(RESULT_MISSING_CONTENT)
+            return
+        }
+        val sticker = fileUri(call.argument<String>("stickerImagePath"))
+
+        try {
+            // Mirrors Meta's own samples (github.com/fbsamples/share_to_reels_android).
+            val intent =
+                Intent(target.action)
+                    .setPackage(target.packageName)
+                    .setDataAndType(video, "video/*")
+                    .putExtra(target.appIdExtra, appId)
+                    .putExtra(Intent.EXTRA_STREAM, video)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (target == ReelsTarget.INSTAGRAM) {
+                intent.putExtra("source_application", context.packageName)
+            }
+            sticker?.let { intent.putExtra("interactive_asset_uri", it) }
+
+            // An older app version without Reels sharing has no matching activity.
+            if (intent.resolveActivity(context.packageManager) == null) {
+                result.success(RESULT_APP_NOT_INSTALLED)
+                return
+            }
+            listOfNotNull(video, sticker).forEach {
                 context.grantUriPermission(target.packageName, it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             launch(intent)
@@ -196,7 +277,7 @@ class SocialStorySharePlugin :
         val text = call.argument<String>("text")
         val imageUri = fileUri(call.argument<String>("imagePath"))
         if (text.isNullOrEmpty() && imageUri == null) {
-            result.success(RESULT_MISSING_CONTENT)
+            result.success(sheetResult(RESULT_MISSING_CONTENT))
             return
         }
         try {
@@ -210,14 +291,64 @@ class SocialStorySharePlugin :
             }
             if (!text.isNullOrEmpty()) send.putExtra(Intent.EXTRA_TEXT, text)
 
-            val chooser = Intent.createChooser(send, null)
+            val host = activity
+            if (host == null) {
+                // No activity to get a result from: open the sheet and report it opened.
+                val chooser = Intent.createChooser(send, null)
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                launch(chooser)
+                result.success(sheetResult(RESULT_SUCCESS))
+                return
+            }
+
+            // A previous sheet that never reported back gets resolved now.
+            finishShareSheet()
+            ShareChooserReceiver.chosenPackage = null
+            val callback = Intent(context, ShareChooserReceiver::class.java)
+            var flags = PendingIntent.FLAG_UPDATE_CURRENT
+            // The system fills in EXTRA_CHOSEN_COMPONENT, so the intent must be mutable.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
+            val pending = PendingIntent.getBroadcast(context, SHARE_SHEET_REQUEST, callback, flags)
+            val chooser = Intent.createChooser(send, null, pending.intentSender)
             chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            launch(chooser)
-            result.success(RESULT_SUCCESS)
+
+            pendingShareSheet = result
+            host.startActivityForResult(chooser, SHARE_SHEET_REQUEST)
         } catch (e: Exception) {
-            result.success(RESULT_ERROR)
+            if (pendingShareSheet === result) pendingShareSheet = null
+            result.success(sheetResult(RESULT_ERROR))
         }
     }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ): Boolean {
+        if (requestCode != SHARE_SHEET_REQUEST) return false
+        val waiting = pendingShareSheet ?: return true
+        if (ShareChooserReceiver.chosenPackage != null) {
+            finishShareSheet()
+        } else {
+            // The "user picked X" broadcast can land just after the sheet closes.
+            // Wait a moment before calling it a dismissal.
+            mainHandler.postDelayed({ if (pendingShareSheet === waiting) finishShareSheet() }, CHOSEN_GRACE_MS)
+        }
+        return true
+    }
+
+    private fun finishShareSheet() {
+        val waiting = pendingShareSheet ?: return
+        pendingShareSheet = null
+        val chosen = ShareChooserReceiver.chosenPackage
+        ShareChooserReceiver.chosenPackage = null
+        waiting.success(sheetResult(if (chosen != null) RESULT_SUCCESS else RESULT_DISMISSED, chosen))
+    }
+
+    private fun sheetResult(
+        status: String,
+        app: String? = null,
+    ): Map<String, String?> = mapOf("result" to status, "app" to app)
 
     // endregion
 
@@ -312,8 +443,38 @@ class SocialStorySharePlugin :
         }
     }
 
+    private enum class ReelsTarget(
+        val packageName: String,
+        val action: String,
+        val appIdExtra: String,
+    ) {
+        INSTAGRAM(
+            "com.instagram.android",
+            "com.instagram.share.ADD_TO_REEL",
+            "com.instagram.platform.extra.APPLICATION_ID",
+        ),
+        FACEBOOK(
+            "com.facebook.katana",
+            "com.facebook.reels.SHARE_TO_REEL",
+            "com.facebook.platform.extra.APPLICATION_ID",
+        ),
+        ;
+
+        companion object {
+            fun fromName(name: String?): ReelsTarget? =
+                when (name) {
+                    "instagram" -> INSTAGRAM
+                    "facebook" -> FACEBOOK
+                    else -> null
+                }
+        }
+    }
+
     private companion object {
+        const val SHARE_SHEET_REQUEST = 0x5355
+        const val CHOSEN_GRACE_MS = 300L
         const val RESULT_SUCCESS = "success"
+        const val RESULT_DISMISSED = "dismissed"
         const val RESULT_APP_NOT_INSTALLED = "appNotInstalled"
         const val RESULT_MISSING_CONTENT = "missingContent"
         const val RESULT_ERROR = "error"

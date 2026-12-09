@@ -35,6 +35,22 @@ class MethodChannelSocialStoryShare extends SocialStorySharePlatform {
   }
 
   @override
+  Future<ShareResult> shareToReels({
+    required String platform,
+    required String appId,
+    required String videoPath,
+    String? stickerImagePath,
+  }) async {
+    final result = await methodChannel.invokeMethod<String>('shareToReels', {
+      'platform': platform,
+      'appId': appId,
+      'videoPath': videoPath,
+      'stickerImagePath': stickerImagePath,
+    });
+    return ShareResult.fromName(result);
+  }
+
+  @override
   Future<ShareResult> shareText({
     required String target,
     required String text,
@@ -55,12 +71,15 @@ class MethodChannelSocialStoryShare extends SocialStorySharePlatform {
   }
 
   @override
-  Future<ShareResult> shareToSystem({String? text, String? imagePath}) async {
-    final result = await methodChannel.invokeMethod<String>('shareToSystem', {
+  Future<ShareSheetResult> shareToSystem({
+    String? text,
+    String? imagePath,
+  }) async {
+    final result = await methodChannel.invokeMethod<Object>('shareToSystem', {
       'text': text,
       'imagePath': imagePath,
     });
-    return ShareResult.fromName(result);
+    return ShareSheetResult.fromNative(result);
   }
 
   @override

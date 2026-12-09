@@ -1,6 +1,6 @@
 name: social_story_share
-description: "Native sharing to Instagram & Facebook Stories, WhatsApp, Telegram, X and SMS. Swift Package Manager ready, no CocoaPods required."
-version: 0.2.3
+description: "Share to Instagram & Facebook Stories and Reels, WhatsApp, Telegram, X and SMS, and turn widgets into story images. Swift Package Manager ready."
+version: 0.3.0
 homepage: https://github.com/uemirhanselim/social_story_share
 repository: https://github.com/uemirhanselim/social_story_share
 issue_tracker: https://github.com/uemirhanselim/social_story_share/issues

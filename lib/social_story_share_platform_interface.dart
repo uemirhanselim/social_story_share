@@ -40,6 +40,17 @@ abstract class SocialStorySharePlatform extends PlatformInterface {
     throw UnimplementedError('shareToStory() has not been implemented.');
   }
 
+  /// Shares the video at [videoPath] to [platform]'s Reels composer
+  /// (`instagram` or `facebook`), with an optional sticker on top.
+  Future<ShareResult> shareToReels({
+    required String platform,
+    required String appId,
+    required String videoPath,
+    String? stickerImagePath,
+  }) {
+    throw UnimplementedError('shareToReels() has not been implemented.');
+  }
+
   /// Shares [text] (and optional [url]/[hashtags]/[recipients]) directly to a
   /// target app (`whatsapp`, `telegram`, `twitter` or `sms`).
   Future<ShareResult> shareText({
@@ -53,8 +64,9 @@ abstract class SocialStorySharePlatform extends PlatformInterface {
     throw UnimplementedError('shareText() has not been implemented.');
   }
 
-  /// Opens the native OS share sheet with [text] and/or the image at [imagePath].
-  Future<ShareResult> shareToSystem({String? text, String? imagePath}) {
+  /// Opens the native OS share sheet with [text] and/or the image at
+  /// [imagePath] and completes once the user picks a target or closes it.
+  Future<ShareSheetResult> shareToSystem({String? text, String? imagePath}) {
     throw UnimplementedError('shareToSystem() has not been implemented.');
   }
 
