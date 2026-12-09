@@ -24,8 +24,9 @@ Also in this release:
 * X: the composer now opens on `x.com/intent/post` instead of the old twitter.com URL.
 * iOS: the privacy manifest (`PrivacyInfo.xcprivacy`) now ships with both the Swift Package
   and the podspec. The plugin collects no data.
-* Android: uses the non-deprecated `getPackageInfo` on Android 13+, updates `androidx.core`
-  and builds with AGP 9.3 and Kotlin 2.4.
+* Android: uses the non-deprecated `getPackageInfo` on Android 13+ and updates `androidx.core`.
+  The build now works in apps on any AGP Flutter supports (9.1.1 and up, including
+  `android.newDsl=false`) and with `android.builtInKotlin` on or off.
 * Example: a button for every feature, moved to `material_ui`, and a widget test that runs.
 * CI on GitHub Actions: analyze, test, publish dry run, and example builds for Android and iOS.
 * README rewritten, with a quick start and a troubleshooting section.
