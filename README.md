@@ -6,7 +6,7 @@
   <a href="https://pub.dev/packages/social_story_share"><img alt="pub version" src="https://img.shields.io/pub/v/social_story_share?style=flat-square&color=623EDC"></a>
   <a href="https://pub.dev/packages/social_story_share/score"><img alt="pub points" src="https://img.shields.io/pub/points/social_story_share?style=flat-square&color=623EDC"></a>
   <a href="https://pub.dev/packages/social_story_share/score"><img alt="monthly downloads" src="https://img.shields.io/pub/dm/social_story_share?style=flat-square&color=623EDC"></a>
-  <a href="https://github.com/uemirhanselim/social_story_share"><img alt="GitHub stars" src="https://img.shields.io/github/stars/uemirhanselim/social_story_share?style=flat-square&logo=github&color=623EDC"></a>
+  <a href="https://github.com/uemirhanselim/social_story_share"><img alt="Star on GitHub" src="https://img.shields.io/badge/%E2%AD%90%20Star%20on-GitHub-623EDC?style=flat-square&logo=github"></a>
   <a href="https://github.com/uemirhanselim/social_story_share/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/uemirhanselim/social_story_share/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-623EDC?style=flat-square"></a>
 </p>
